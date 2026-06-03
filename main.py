@@ -14,6 +14,8 @@ from langchain_community.document_loaders import PyPDFLoader
 from langchain_core.documents import Document
 
 from core import app, supabase, client, embeddings, verify_api_key
+import auth
+import keys
 
 
 # 3. Routes
