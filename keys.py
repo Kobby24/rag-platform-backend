@@ -37,7 +37,11 @@ async def generate_api_key(
             "project": request.project_name,
         }
 
-    except Exception:
+    except Exception as e:
+        # Print the exact error to your terminal
+        print(f"DEBUG ERROR: {e}") 
+        
+        # Temporarily return the exact error to Postman
         raise HTTPException(
-            status_code=401, detail="Unauthorized or invalid session token."
+            status_code=500, detail=f"Actual Error: {str(e)}"
         )
