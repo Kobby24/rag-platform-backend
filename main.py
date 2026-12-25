@@ -1,15 +1,8 @@
-import json
-import uuid
-from fastapi import Form, UploadFile, File, Depends, HTTPException, Security
-from pydantic import BaseModel
+from fastapi import UploadFile, File, Depends, HTTPException
 
 # AI & Supabase
-import google.genai as genai
-from supabase import create_client, Client
-from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_community.vectorstores import SupabaseVectorStore
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_core.documents import Document
 
 from core import app, supabase, client, embeddings, verify_api_key
 from documents import (
@@ -18,17 +11,15 @@ from documents import (
     list_sources,
     read_document,
 )
+from models import ChatRequest
 import auth
 import keys
 
 
-# 3. Routes
-class ChatRequest(BaseModel):
-    message: str
-
-
+# Routes are plain functions, not async, because they call blocking libraries.
+# FastAPI runs plain functions in threads, so one slow request does not hold up others.
 @app.post("/api/v1/chat")
-async def chat(payload: ChatRequest, developer: dict = Depends(verify_api_key)):
+def chat(payload: ChatRequest, developer: dict = Depends(verify_api_key)):
     tenant_id = developer["tenant_id"]
 
     # Search Supabase for this tenant's docs
@@ -48,13 +39,13 @@ async def chat(payload: ChatRequest, developer: dict = Depends(verify_api_key)):
 
 
 @app.post("/api/v1/upload")
-async def upload(
+def upload(
     file: UploadFile = File(...), developer: dict = Depends(verify_api_key)
 ):
     tenant_id = developer["tenant_id"]
 
     try:
-        docs = read_document(file.filename, await file.read())
+        docs = read_document(file.filename, file.file.read())
     except UnsupportedFileType as e:
         raise HTTPException(status_code=415, detail=str(e))
     except UnreadableFile as e:
