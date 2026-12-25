@@ -13,9 +13,20 @@ async def register_user(credentials: UserCredentials):
         if not getattr(response, "user", None):
             raise HTTPException(status_code=400, detail="Registration failed.")
 
+        # Supabase returns a session only when email confirmation is turned off.
+        session = getattr(response, "session", None)
+        if session:
+            return {
+                "message": "Registration successful.",
+                "access_token": session.access_token,
+                "user_id": response.user.id,
+            }
+
         return {
             "message": "Registration successful. Please check your email to verify."
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -31,5 +42,10 @@ async def login_user(credentials: UserCredentials):
             "access_token": response.session.access_token,
             "user_id": response.user.id,
         }
-    except Exception:
+    except Exception as e:
+        if "email not confirmed" in str(e).lower():
+            raise HTTPException(
+                status_code=403,
+                detail="Please verify your email first. Check your inbox for the link.",
+            )
         raise HTTPException(status_code=401, detail="Invalid email or password.")
