@@ -27,7 +27,7 @@ def read_document(filename: str, data: bytes) -> list[Document]:
 
     if extension == ".pdf":
         try:
-            pages = [page.extract_text() for page in PdfReader(io.BytesIO(data)).pages]
+            pages = [page.extract_text().replace("\x00", "") for page in PdfReader(io.BytesIO(data)).pages]
         except Exception as e:
             raise UnreadableFile("This PDF could not be read. It may be damaged or password-protected.") from e
         docs = [
@@ -40,6 +40,7 @@ def read_document(filename: str, data: bytes) -> list[Document]:
             text = data.decode("utf-8-sig")
         except UnicodeDecodeError as e:
             raise UnreadableFile("This file is not UTF-8 text. Save it as UTF-8 and try again.") from e
+        text = text.replace("\x00", "")
         docs = [Document(page_content=text, metadata={"source": source})] if text.strip() else []
     else:
         raise UnsupportedFileType("Only PDF, TXT, JSON, and MD files are supported.")
