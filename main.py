@@ -1,4 +1,3 @@
-import os
 import json
 import uuid
 from fastapi import Form, UploadFile, File, Depends, HTTPException, Security
@@ -10,10 +9,15 @@ from supabase import create_client, Client
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_community.vectorstores import SupabaseVectorStore
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.document_loaders import PyPDFLoader
 from langchain_core.documents import Document
 
 from core import app, supabase, client, embeddings, verify_api_key
+from documents import (
+    UnreadableFile,
+    UnsupportedFileType,
+    list_sources,
+    read_document,
+)
 import auth
 import keys
 
@@ -40,7 +44,7 @@ async def chat(payload: ChatRequest, developer: dict = Depends(verify_api_key)):
     prompt = f"You are a helpful assistant. Use this context strictly:\n{context}\n\nUser: {payload.message}"
     response = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
 
-    return {"reply": response.text}
+    return {"reply": response.text, "sources": list_sources(results)}
 
 
 @app.post("/api/v1/upload")
@@ -48,13 +52,13 @@ async def upload(
     file: UploadFile = File(...), developer: dict = Depends(verify_api_key)
 ):
     tenant_id = developer["tenant_id"]
-    temp_path = f"temp_{file.filename}"
 
-    with open(temp_path, "wb") as f:
-        f.write(await file.read())
-
-    loader = PyPDFLoader(temp_path)
-    docs = loader.load()
+    try:
+        docs = read_document(file.filename, await file.read())
+    except UnsupportedFileType as e:
+        raise HTTPException(status_code=415, detail=str(e))
+    except UnreadableFile as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
     # Inject the tenant_id into the metadata of every chunk before saving
     for doc in docs:
@@ -69,5 +73,4 @@ async def upload(
     )
     vector_store.add_documents(chunks)
 
-    os.remove(temp_path)
     return {"message": f"Saved {len(chunks)} chunks for {developer['developer_name']}"}
