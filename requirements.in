@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+python-multipart
+httpx
+google-genai
+langchain-core
+langchain-community
+langchain-google-genai
+langchain-text-splitters
+pypdf
+supabase
+sentry-sdk
